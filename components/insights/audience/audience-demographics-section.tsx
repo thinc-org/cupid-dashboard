@@ -1,9 +1,14 @@
+import { useI18n } from "@/lib/i18n/context";
+import { getInterestCategoryLabel } from "@/lib/insights/enums";
+import { useState } from "react";
+import { Cake, Tags, Heart } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { AudienceInsights } from "@/lib/insights/audience";
+import { describe } from "@/lib/insights/help-copy";
 import { ChartCard } from "../chart-card";
+import { Segments } from "../segments";
 import { VerticalBarChart } from "../charts/bar-chart";
 import { HorizontalBarList } from "../charts/horizontal-bar-list";
-import { SegmentedBar } from "../charts/segmented-bar";
 import { TagPills } from "../charts/tag-pills";
 import { formatDecimal } from "../formatters";
 import { buildBucketBarProps, toLabeled } from "./audience-summary";
@@ -13,87 +18,73 @@ export function AudienceDemographicsSection({
 }: {
   insights: AudienceInsights;
 }) {
+  const { locale, messages: m } = useI18n();
+  const [grouped, setGrouped] = useState(false);
+  const { ageBands, valueTags, interestTags } = insights;
+  const tags = toLabeled("interest", interestTags, locale).sort(
+    (a, b) => b.count - a.count,
+  );
+  const categories = new Set(tags.map((tag) => tag.key.split("-")[0]));
   return (
-    <section className="grid items-start gap-6 lg:grid-cols-12">
+    <section className="grid gap-5 lg:grid-cols-2">
       <ChartCard
-        className="lg:col-span-6"
-        title="Academic standing (Year)"
-        empty={insights.year.length === 0}
-      >
-        <VerticalBarChart
-          title="Academic standing by year"
-          showValues
-          emptyMessage="No study years meet the minimum bucket size of 5."
-          {...buildBucketBarProps(insights.year, "year")}
-        />
-      </ChartCard>
-
-      <ChartCard
-        className="lg:col-span-6"
-        title="Age distribution bands"
-        description="Grouped into age ranges."
+        {...describe(m.help, "chart.age")}
+        icon={<Cake />}
+        empty={!ageBands.buckets.length}
         headerAction={
-          insights.ageBands.medianAge !== null ? (
+          ageBands.medianAge !== null && (
             <Badge variant="soft" className="tabular-nums">
-              Median: {formatDecimal(insights.ageBands.medianAge)} yrs
+              {m.median} {formatDecimal(ageBands.medianAge, locale)} {m.years}
             </Badge>
-          ) : null
+          )
         }
-        empty={insights.ageBands.buckets.length === 0}
       >
         <VerticalBarChart
-          title="Age distribution bands"
           showValues
-          emptyMessage="No age bands meet the minimum bucket size of 5."
-          {...buildBucketBarProps(insights.ageBands.buckets, "ageBand")}
+          title={describe(m.help, "chart.age").title}
+          {...buildBucketBarProps(ageBands.buckets, "ageBand", locale, m.users)}
         />
       </ChartCard>
-
       <ChartCard
-        className="lg:col-span-6"
-        title="Gender identity breakdown"
-        empty={insights.gender.length === 0}
-      >
-        <SegmentedBar items={toLabeled("gender", insights.gender)} />
-      </ChartCard>
-
-      <ChartCard
-        className="lg:col-span-6"
-        title="Top interest tags"
-        description="Counts each selected interest per person."
-        empty={insights.interestTags.length === 0}
-      >
-        <TagPills items={toLabeled("interest", insights.interestTags)} />
-      </ChartCard>
-
-      <ChartCard
-        className="lg:col-span-6"
-        title="Relationship goals & intent"
-        empty={insights.relationshipGoal.length === 0}
+        {...describe(m.help, "chart.values")}
+        icon={<Heart />}
+        empty={!valueTags.length}
+        headerAction={<Badge variant="outline">{m.multi}</Badge>}
       >
         <HorizontalBarList
-          items={toLabeled("relationshipGoal", insights.relationshipGoal)}
-        />
-      </ChartCard>
-
-      <ChartCard
-        className="lg:col-span-6"
-        title="Core value alignment"
-        description="Counts each selected value per person."
-        empty={insights.valueTags.length === 0}
-      >
-        <HorizontalBarList
-          items={toLabeled("value", insights.valueTags)}
+          items={toLabeled("value", valueTags, locale)}
           ranked={false}
+          unitLabel="selections"
         />
       </ChartCard>
-
       <ChartCard
-        className="lg:col-span-12"
-        title="Faculty breakdown"
-        empty={insights.faculty.length === 0}
+        {...describe(m.help, "chart.interests")}
+        icon={<Tags />}
+        className="lg:col-span-2"
+        empty={!tags.length}
+        headerAction={
+          <Segments
+            labels={[m.top, m.category]}
+            second={grouped}
+            onChange={setGrouped}
+            title={m.groups}
+          />
+        }
       >
-        <HorizontalBarList items={toLabeled("faculty", insights.faculty)} />
+        {grouped ? (
+          [...categories].map((category) => (
+            <div className="mb-4" key={category}>
+              <h4 className="mb-2 text-sm font-bold capitalize">
+                {getInterestCategoryLabel(category, locale)}
+              </h4>
+              <TagPills
+                items={tags.filter((tag) => tag.key.split("-")[0] === category)}
+              />
+            </div>
+          ))
+        ) : (
+          <TagPills items={tags.slice(0, 15)} />
+        )}
       </ChartCard>
     </section>
   );

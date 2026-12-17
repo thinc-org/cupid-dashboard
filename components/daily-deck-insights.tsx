@@ -1,250 +1,260 @@
 "use client";
+import { useI18n } from "@/lib/i18n/context";
+import {
+  formatShortDate,
+  formatFullDate,
+} from "@/components/insights/formatters";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import {
+  Layers,
+  Target,
+  Scale,
+  TrendingUp,
+  ChartColumn,
+  ChartSpline,
+  Table2,
+  Users,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   readDailyDeckInsights,
   type DailyDeckDay,
 } from "@/lib/insights/daily-decks";
 import {
   buildInsightsQueryString,
-  defaultInsightsFilters,
   type InsightsFilters,
 } from "@/lib/insights/filters";
+import { describe } from "@/lib/insights/help-copy";
 import { useInsightsQuery } from "@/lib/insights/use-insights-query";
+import { inclusiveDays } from "./insights/audience/audience-summary";
 import { ChartCard } from "./insights/chart-card";
+import { KpiCard } from "./insights/kpi-card";
+import { VerticalBarChart } from "./insights/charts/bar-chart";
+import { DeckComboChart } from "./insights/charts/deck-combo-chart";
+import { LineTrendChart } from "./insights/charts/line-trend-chart";
 import {
-  VerticalBarChart,
-  type BarChartCategory,
-} from "./insights/charts/bar-chart";
-import { formatCount, formatDecimal } from "./insights/formatters";
+  formatCount,
+  formatDecimal,
+  formatPercent,
+} from "./insights/formatters";
 
-type DailyDeckInsightsPanelProps = {
-  filters?: InsightsFilters;
-  onLoadingChange?: (loading: boolean) => void;
-};
+function summarize(days: DailyDeckDay[]) {
+  const generated = days.reduce((n, d) => n + d.decksGenerated, 0);
+  const completed = days.reduce((n, d) => n + d.completedDecks, 0);
+  const slots = days.reduce((n, d) => n + d.totalCandidateSlots, 0);
+  const peak = days.reduce((best, d) =>
+    d.decksGenerated > best.decksGenerated ? d : best,
+  );
+  const low = Math.min(...days.map((d) => d.decksGenerated));
+  return { generated, completed, slots, peak, low, size: slots / generated };
+}
 
 export function DailyDeckInsightsPanel({
-  filters: externalFilters,
+  filters,
   onLoadingChange,
-}: DailyDeckInsightsPanelProps) {
-  const [fallbackFilters, setFallbackFilters] =
-    useState<InsightsFilters | null>(null);
-
-  useEffect(() => {
-    if (!externalFilters) {
-      setFallbackFilters(defaultInsightsFilters());
-    }
-  }, [externalFilters]);
-
-  const activeFilters = externalFilters ?? fallbackFilters;
-  const requestUrl = activeFilters
-    ? `/api/insights/daily-decks?${buildInsightsQueryString(activeFilters)}`
-    : null;
-
-  const {
-    data: insights,
-    error,
-    loading,
-  } = useInsightsQuery(
-    requestUrl,
+}: {
+  filters: InsightsFilters;
+  onLoadingChange?: (loading: boolean) => void;
+}) {
+  const { locale, messages: m } = useI18n();
+  const { data, error, loading } = useInsightsQuery(
+    `/api/insights/daily-decks?${buildInsightsQueryString(filters)}`,
     readDailyDeckInsights,
-    { subject: "Deck insights" },
+    m.deckInsights,
     onLoadingChange,
   );
-
-  if (!activeFilters || loading) {
+  if (error)
     return (
-      <div className="grid gap-4 md:grid-cols-2" aria-busy="true">
-        {[1, 2].map((slot) => (
-          <div
-            key={slot}
-            className="h-52 animate-pulse rounded-xl border border-border bg-card"
-          />
-        ))}
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div
-        className="rounded-xl border border-destructive/30 bg-card p-5 text-sm text-destructive"
-        role="alert"
-      >
+      <p role="alert" aria-live="polite" className="text-destructive">
         {error}
-      </div>
-    );
-  }
-
-  if (!insights) return null;
-
-  const dates = insights.days.map((day) => day.date);
-  const categories = dates.map((date) => ({
-    key: date,
-    label: date,
-    shortLabel: date.slice(5),
-  }));
-  const byDate = new Map(insights.days.map((day) => [day.date, day]));
-
-  return (
-    <div className="space-y-6">
-      <p className="text-xs text-muted-foreground">
-        Metrics reflect deck recipients per day.
       </p>
-
-      <DailyDeckChartsGrid
-        categories={categories}
-        byDate={byDate}
-        empty={dates.length === 0}
-      />
-
-      {insights.days.length > 0 ? (
-        <DailyDeckBreakdownTable days={insights.days} />
-      ) : null}
+    );
+  if (loading || !data) return <p aria-live="polite">{m.loading}</p>;
+  const { days } = data;
+  if (!days.length)
+    return (
+      <ChartCard {...describe(m.help, "chart.delivery")} empty>
+        {null}
+      </ChartCard>
+    );
+  const windowDays = inclusiveDays(filters.from, filters.to);
+  const summary = summarize(days);
+  const { generated, completed, slots, peak, low, size } = summary;
+  const counts = new Map(days.map((d) => [d.date, d.totalCandidateSlots]));
+  function metric(
+    id: "kpi.generated" | "kpi.completion" | "kpi.size" | "kpi.volume",
+  ) {
+    const { title, description, help } = describe(m.help, id);
+    return { label: title, subtext: description, help };
+  }
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard
+          {...metric("kpi.generated")}
+          icon={<Layers />}
+          value={formatCount(generated, locale)}
+          badge={{
+            text: `${days.length} ${m.of} ${windowDays} ${m.days}`,
+            tone: days.length < windowDays ? "neutral" : "pink",
+          }}
+          footer={{
+            label: m.peak,
+            value: `${formatShortDate(peak.date, locale)} (${formatCount(peak.decksGenerated, locale)})`,
+          }}
+        />
+        <KpiCard
+          {...metric("kpi.completion")}
+          icon={<Target />}
+          value={formatPercent(completed, generated, locale)}
+          badge={{ text: m.weighted, tone: "pink" }}
+          footer={{
+            label: m.completedLabel,
+            value: formatCount(completed, locale),
+          }}
+        />
+        <KpiCard
+          {...metric("kpi.size")}
+          icon={<Scale />}
+          value={formatDecimal(size, locale) + " " + m.profiles}
+          footer={{ label: m.slots, value: formatCount(slots, locale) }}
+        />
+        <KpiCard
+          {...metric("kpi.volume")}
+          icon={<TrendingUp />}
+          value={
+            formatDecimal(generated / days.length, locale) + " " + m.perDay
+          }
+          footer={{
+            label: m.range,
+            value: `${formatCount(low, locale)}–${formatCount(peak.decksGenerated, locale)} ${m.perDay}`,
+          }}
+        />
+      </div>
+      <ChartCard {...describe(m.help, "chart.delivery")} icon={<ChartColumn />}>
+        <DeckComboChart days={days} />
+      </ChartCard>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <ChartCard {...describe(m.help, "chart.trend")} icon={<ChartSpline />}>
+          <LineTrendChart days={days} average={size} />
+        </ChartCard>
+        <ChartCard {...describe(m.help, "chart.slots")} icon={<Users />}>
+          <VerticalBarChart
+            highlightPeak
+            title={describe(m.help, "chart.slots").title}
+            categories={days.map(({ date }) => ({
+              key: date,
+              label: formatFullDate(date, locale),
+              shortLabel: formatShortDate(date, locale),
+            }))}
+            series={[
+              {
+                label: m.candidate,
+                getValue: (key) => counts.get(key) ?? null,
+                colorClass: "bg-pink-200",
+                getColorClass: (_, peak) =>
+                  peak ? "bg-rose-500" : "bg-pink-300",
+              },
+            ]}
+          />
+        </ChartCard>
+      </div>
+      <DailyDeckBreakdownTable days={days} summary={summary} />
     </div>
   );
 }
 
-function DailyDeckChartsGrid({
-  categories,
-  byDate,
-  empty,
+function DailyDeckBreakdownTable({
+  days,
+  summary,
 }: {
-  categories: BarChartCategory[];
-  byDate: Map<string, DailyDeckDay>;
-  empty: boolean;
+  days: DailyDeckDay[];
+  summary: ReturnType<typeof summarize>;
 }) {
+  const { locale, messages: m } = useI18n();
+  const [open, setOpen] = useState(false);
+  const { generated, completed, slots, size, peak } = summary;
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-2">
-      <ChartCard title="Decks generated" empty={empty}>
-        <VerticalBarChart
-          title="Decks generated"
-          highlightPeak
-          categories={categories}
-          series={[
-            {
-              label: "Decks generated",
-              colorClass: "bg-[#fb7185]",
-              getColorClass: (_key, isPeak) =>
-                isPeak ? "bg-[#f43f5e]" : "bg-[#fb7185]",
-              getValue: (date) => byDate.get(date)?.decksGenerated ?? 0,
-            },
-          ]}
-        />
-      </ChartCard>
-
-      <ChartCard title="Total candidate slots" empty={empty}>
-        <VerticalBarChart
-          title="Total candidate slots"
-          highlightPeak
-          categories={categories}
-          series={[
-            {
-              label: "Candidate slots",
-              colorClass: "bg-[#f472b6]",
-              getColorClass: (_key, isPeak) =>
-                isPeak ? "bg-[#db2777]" : "bg-[#f472b6]",
-              getValue: (date) => byDate.get(date)?.totalCandidateSlots ?? 0,
-            },
-          ]}
-        />
-      </ChartCard>
-
-      <ChartCard title="Average deck size" empty={empty}>
-        <VerticalBarChart
-          title="Average deck size"
-          categories={categories}
-          series={[
-            {
-              label: "Average size",
-              colorClass: "bg-[#f9a8d4]",
-              getValue: (date) => byDate.get(date)?.averageDeckSize ?? 0,
-              formatValue: formatDecimal,
-            },
-          ]}
-        />
-      </ChartCard>
-
-      <ChartCard title="Completed decks" empty={empty}>
-        <VerticalBarChart
-          title="Completed decks"
-          highlightPeak
-          categories={categories}
-          series={[
-            {
-              label: "Completed decks",
-              colorClass: "bg-[#fb7185]",
-              getColorClass: (_key, isPeak) =>
-                isPeak ? "bg-[#f43f5e]" : "bg-[#fb7185]",
-              getValue: (date) => byDate.get(date)?.completedDecks ?? 0,
-            },
-          ]}
-        />
-      </ChartCard>
-
-      <ChartCard
-        className="lg:col-span-2"
-        title="Completion rate"
-        description="Share of generated decks fully reviewed each day."
-        empty={empty}
-      >
-        <VerticalBarChart
-          title="Completion rate"
-          categories={categories}
-          maxValue={100}
-          series={[
-            {
-              label: "Completion rate",
-              colorClass: "bg-[#f472b6]",
-              getValue: (date) =>
-                (byDate.get(date)?.completionRate ?? 0) * 100,
-              formatValue: (value) => `${formatDecimal(value)}%`,
-            },
-          ]}
-        />
-      </ChartCard>
-    </div>
-  );
-}
-
-function DailyDeckBreakdownTable({ days }: { days: DailyDeckDay[] }) {
-  return (
-    <ChartCard title="Daily deck breakdown">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[40rem] text-left text-sm">
-          <caption className="sr-only">Daily deck counts</caption>
-          <thead>
-            <tr className="border-b border-border text-xs text-muted-foreground">
-              <th className="py-2 pr-3 font-medium">Date</th>
-              <th className="py-2 pr-3 font-medium">Decks</th>
-              <th className="py-2 pr-3 font-medium">Slots</th>
-              <th className="py-2 pr-3 font-medium">Average size</th>
-              <th className="py-2 pr-3 font-medium">Completed</th>
-              <th className="py-2 font-medium">Completion</th>
+    <ChartCard
+      {...describe(m.help, "chart.table")}
+      title={`${m.help["chart.table"].title} · ${days.length} ${m.visible}`}
+      icon={<Table2 />}
+      headerAction={
+        <Button
+          variant="outline"
+          size="sm"
+          aria-expanded={open}
+          aria-controls="deck-table"
+          onClick={() => setOpen(!open)}
+        >
+          {open ? m.hide : m.show}
+        </Button>
+      }
+    >
+      <div id="deck-table" hidden={!open} className="overflow-x-auto">
+        <table className="w-full text-right text-xs whitespace-nowrap tabular-nums [&_td]:p-3 [&_th]:p-3">
+          <thead className="text-slate-500">
+            <tr>
+              {[
+                m.date,
+                m.generated,
+                m.completed,
+                m.completion,
+                m.candidate,
+                m.averageSize,
+              ].map((label) => (
+                <th key={label}>{label}</th>
+              ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-border/60 tabular-nums">
-            {days.map((day) => (
-              <tr key={day.date}>
-                <td className="py-2 pr-3 font-medium">{day.date}</td>
-                <td className="py-2 pr-3">
-                  {formatCount(day.decksGenerated)}
-                </td>
-                <td className="py-2 pr-3">
-                  {formatCount(day.totalCandidateSlots)}
-                </td>
-                <td className="py-2 pr-3">
-                  {formatDecimal(day.averageDeckSize)}
-                </td>
-                <td className="py-2 pr-3">
-                  {formatCount(day.completedDecks)}
-                </td>
-                <td className="py-2">
-                  {formatDecimal(day.completionRate * 100)}%
-                </td>
-              </tr>
-            ))}
+          <tbody>
+            {days.map((d) => {
+              const rate = formatPercent(
+                d.completedDecks,
+                d.decksGenerated,
+                locale,
+              );
+              return (
+                <tr
+                  key={d.date}
+                  className={
+                    d === peak ? "bg-pink-50" : "border-t border-slate-100"
+                  }
+                >
+                  <th>{formatFullDate(d.date, locale)}</th>
+                  <td>{formatCount(d.decksGenerated, locale)}</td>
+                  <td>{formatCount(d.completedDecks, locale)}</td>
+                  <td>
+                    <span className="mr-2 inline-block h-1.5 w-16 overflow-hidden rounded-full bg-slate-100">
+                      <span
+                        className="block h-full bg-rose-400"
+                        style={{ width: rate }}
+                      />
+                    </span>
+                    {rate}
+                  </td>
+                  <td>{formatCount(d.totalCandidateSlots, locale)}</td>
+                  <td>
+                    {formatDecimal(
+                      d.totalCandidateSlots / d.decksGenerated,
+                      locale,
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
+          <tfoot className="border-t font-bold">
+            <tr>
+              <th>{m.weightedTotal}</th>
+              <td>{formatCount(generated, locale)}</td>
+              <td>{formatCount(completed, locale)}</td>
+              <td>{formatPercent(completed, generated, locale)}</td>
+              <td>{formatCount(slots, locale)}</td>
+              <td>{formatDecimal(size, locale)}</td>
+            </tr>
+          </tfoot>
         </table>
       </div>
     </ChartCard>

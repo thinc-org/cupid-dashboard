@@ -1,4 +1,5 @@
 "use client";
+import { useI18n } from "@/lib/i18n/context";
 
 import Script from "next/script";
 import { InsightsDashboard } from "@/components/insights/insights-dashboard";
@@ -10,6 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { googleClientId, useStaffAuth } from "@/lib/use-staff-auth";
 
 export default function HomePage() {
+  const { messages: m } = useI18n();
   const {
     status,
     email,
@@ -27,11 +29,7 @@ export default function HomePage() {
         <Script
           src="https://accounts.google.com/gsi/client"
           onReady={() => setGoogleReady(true)}
-          onError={() =>
-            setError(
-              "Google sign-in could not load. Please reload to try again.",
-            )
-          }
+          onError={() => setError("googleFailed")}
         />
       ) : null}
 
@@ -48,7 +46,7 @@ export default function HomePage() {
         {status === "checking" ? (
           <Card className="mt-4">
             <CardContent className="pt-6 text-sm text-slate-500">
-              Checking your staff session…
+              {m.checking}
             </CardContent>
           </Card>
         ) : null}

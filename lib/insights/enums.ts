@@ -1,3 +1,5 @@
+import type { Locale } from "../i18n/types";
+import { labelsTh, categoriesTh } from "../i18n/enums-th";
 export type EnumOption = readonly [value: string, label: string];
 
 export const ROLLED_OTHER_KEY = "rolled-other";
@@ -88,13 +90,13 @@ export const RELATIONSHIP_GOAL_OPTIONS: readonly EnumOption[] = [
 ];
 
 export const ONBOARDED_OPTIONS: readonly EnumOption[] = [
-  ["onboarded", "Onboarded"],
-  ["not-onboarded", "Not onboarded"],
+  ["onboarded", "Completed profile"],
+  ["not-onboarded", "Unfinished profile"],
 ];
 
 export const PAUSED_OPTIONS: readonly EnumOption[] = [
   ["active", "Active"],
-  ["paused", "Paused now"],
+  ["paused", "Paused"],
 ];
 
 export const VALUE_OPTIONS: readonly EnumOption[] = [
@@ -207,13 +209,15 @@ export const INTEREST_OPTIONS: readonly EnumOption[] = [
   ["pets-reptiles", "Pets: Reptiles"],
   ["pets-exotic", "Pets: Exotic"],
   ["pets-want", "Pets: Want pets someday"],
-  ["track-study", "Track: สายเรียน"],
-  ["track-activity", "Track: สายกิจกรรม"],
-  ["track-tee", "Track: สายตี้"],
-  ["track-chill", "Track: สายชิว"],
+  ["track-study", "Lifestyle: Study"],
+  ["track-activity", "Lifestyle: Activities"],
+  ["track-tee", "Lifestyle: Party"],
+  ["track-chill", "Lifestyle: Chill"],
 ];
 
 export type LabelDimension =
+  | "onboarded"
+  | "paused"
   | "faculty"
   | "year"
   | "gender"
@@ -222,39 +226,57 @@ export type LabelDimension =
   | "interest"
   | "value";
 
-const facultyLabels = new Map(FACULTY_OPTIONS);
-const yearLabels = new Map(YEAR_OPTIONS);
-const genderLabels = new Map(GENDER_OPTIONS);
-const goalLabels = new Map(RELATIONSHIP_GOAL_OPTIONS);
-const valueLabels = new Map(VALUE_OPTIONS);
-const interestLabels = new Map(INTEREST_OPTIONS);
+const options = {
+  faculty: FACULTY_OPTIONS,
+  year: YEAR_OPTIONS,
+  gender: GENDER_OPTIONS,
+  relationshipGoal: RELATIONSHIP_GOAL_OPTIONS,
+  onboarded: ONBOARDED_OPTIONS,
+  paused: PAUSED_OPTIONS,
+  value: VALUE_OPTIONS,
+  interest: INTEREST_OPTIONS,
+};
 
+export function getInterestCategoryLabel(
+  prefix: string,
+  locale: Locale = "en",
+) {
+  if (locale === "th") return categoriesTh[prefix] ?? "อื่นๆ";
+  return (
+    INTEREST_OPTIONS.find(([key]) => key.startsWith(prefix + "-"))?.[1].split(
+      ":",
+    )[0] ?? "Other"
+  );
+}
+export function getEnumOptions(
+  dimension: keyof typeof options,
+  locale: Locale = "en",
+): readonly EnumOption[] {
+  return options[dimension].map(
+    ([key]) => [key, formatInsightLabel(dimension, key, locale)] as const,
+  );
+}
 export function formatInsightLabel(
   dimension: LabelDimension,
   rawKey: string,
+  locale: Locale = "en",
 ): string {
-  if (rawKey === ROLLED_OTHER_KEY) return "Other (<5 rolled)";
-  if (rawKey === "no-restriction") return "No restrictions (Open Deck)";
-  if (rawKey === "unknown") return "Unknown";
-
-  switch (dimension) {
-    case "faculty":
-      return facultyLabels.get(rawKey) ?? titleCaseSlug(rawKey);
-    case "year":
-      return yearLabels.get(rawKey) ?? `Year ${rawKey}`;
-    case "gender":
-      return genderLabels.get(rawKey) ?? titleCaseSlug(rawKey);
-    case "relationshipGoal":
-      return goalLabels.get(rawKey) ?? titleCaseSlug(rawKey);
-    case "ageBand":
-      return rawKey === "<18" ? "Under 18" : rawKey;
-    case "value":
-      return valueLabels.get(rawKey) ?? titleCaseSlug(rawKey);
-    case "interest":
-      return interestLabels.get(rawKey) ?? titleCaseSlug(rawKey);
+  if (locale === "th" && Object.hasOwn(labelsTh, rawKey)) {
+    const label = labelsTh[rawKey];
+    const category = categoriesTh[rawKey.split("-")[0]];
+    return dimension === "interest" && category
+      ? category + ": " + label
+      : label;
   }
+  if (rawKey === ROLLED_OTHER_KEY) return "Other (small groups)";
+  if (rawKey === "no-restriction") return "Open to anyone";
+  if (rawKey === "unknown") return "Unknown";
+  if (dimension === "ageBand") return rawKey === "<18" ? "Under 18" : rawKey;
+  return (
+    options[dimension].find(([key]) => key === rawKey)?.[1] ??
+    titleCaseSlug(rawKey)
+  );
 }
-
 function titleCaseSlug(value: string): string {
   return value
     .split(/[-_\s]+/)

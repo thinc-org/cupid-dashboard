@@ -1,13 +1,7 @@
-import {
-  FACULTY_OPTIONS,
-  GENDER_OPTIONS,
-  INTEREST_OPTIONS,
-  ONBOARDED_OPTIONS,
-  PAUSED_OPTIONS,
-  RELATIONSHIP_GOAL_OPTIONS,
-  YEAR_OPTIONS,
-  type EnumOption,
-} from "@/lib/insights/enums";
+import { useI18n } from "@/lib/i18n/context";
+import { Combobox } from "@base-ui/react/combobox";
+import { Activity, X } from "lucide-react";
+import { getEnumOptions, type EnumOption } from "@/lib/insights/enums";
 import type { InsightsFilters } from "@/lib/insights/filters";
 
 type FilterFormFieldsProps = {
@@ -16,56 +10,57 @@ type FilterFormFieldsProps = {
 };
 
 export function FilterFormFields({ draft, onChange }: FilterFormFieldsProps) {
+  const { locale, messages: m } = useI18n();
   return (
     <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <DateInput
-          label="From"
+          label={m.from}
           value={draft.from}
           onChange={(value) => onChange({ ...draft, from: value })}
         />
         <DateInput
-          label="To"
+          label={m.to}
           value={draft.to}
           onChange={(value) => onChange({ ...draft, to: value })}
         />
         <SelectField
-          label="Faculty"
+          label={m.faculty}
           value={draft.faculty}
-          options={FACULTY_OPTIONS}
+          options={getEnumOptions("faculty", locale)}
           onChange={(value) => onChange({ ...draft, faculty: value })}
         />
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <SelectField
-          label="Year"
+          label={m.year}
           value={draft.year}
-          options={YEAR_OPTIONS}
+          options={getEnumOptions("year", locale)}
           onChange={(value) => onChange({ ...draft, year: value })}
         />
         <SelectField
-          label="Gender"
+          label={m.gender}
           value={draft.gender}
-          options={GENDER_OPTIONS}
+          options={getEnumOptions("gender", locale)}
           onChange={(value) => onChange({ ...draft, gender: value })}
         />
         <SelectField
-          label="Relationship Goal"
+          label={m.goal}
           value={draft.relationshipGoal}
-          options={RELATIONSHIP_GOAL_OPTIONS}
+          options={getEnumOptions("relationshipGoal", locale)}
           onChange={(value) => onChange({ ...draft, relationshipGoal: value })}
         />
         <SelectField
-          label="Onboarding"
+          label={m.onboarding}
           value={draft.onboarded}
-          options={ONBOARDED_OPTIONS}
+          options={getEnumOptions("onboarded", locale)}
           onChange={(value) => onChange({ ...draft, onboarded: value })}
         />
         <SelectField
-          label="Account"
+          label={m.account}
           value={draft.paused}
-          options={PAUSED_OPTIONS}
+          options={getEnumOptions("paused", locale)}
           onChange={(value) => onChange({ ...draft, paused: value })}
         />
         <InterestTagField
@@ -115,15 +110,19 @@ function SelectField({
   options: readonly EnumOption[];
   onChange: (value: string) => void;
 }) {
+  const { messages: m } = useI18n();
   return (
     <label className={fieldLabelClass}>
-      {label}
+      <span className="flex items-center gap-1">
+        {label === m.account && <Activity size={14} />}
+        {label}
+      </span>
       <select
         className={fieldControlClass}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       >
-        <option value="">Any</option>
+        <option value="">{m.any}</option>
         {options.map(([optValue, optLabel]) => (
           <option key={optValue} value={optValue}>
             {optLabel}
@@ -141,23 +140,51 @@ function InterestTagField({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const { locale, messages: m } = useI18n();
+  const items = getEnumOptions("interest", locale).map(([slug]) => slug);
+  const labels = new Map(getEnumOptions("interest", locale));
   return (
-    <label className={fieldLabelClass}>
-      Interest tag
-      <input
-        list="cupid-interest-options"
-        className={`${fieldControlClass} placeholder:font-medium placeholder:text-slate-400`}
-        value={value}
-        placeholder="e.g. food-coffee"
-        onChange={(event) => onChange(event.target.value)}
-      />
-      <datalist id="cupid-interest-options">
-        {INTEREST_OPTIONS.map(([optValue, optLabel]) => (
-          <option key={optValue} value={optValue}>
-            {optLabel}
-          </option>
-        ))}
-      </datalist>
-    </label>
+    <div className={fieldLabelClass}>
+      <label htmlFor="interest">{m.interest}</label>
+      <Combobox.Root
+        key={locale}
+        items={items}
+        value={value || null}
+        onValueChange={(next) => onChange(next ?? "")}
+        itemToStringLabel={(key) => labels.get(key) ?? key}
+      >
+        <div className="relative">
+          <Combobox.Input
+            id="interest"
+            className={fieldControlClass + " pr-7"}
+            placeholder={m.search}
+          />
+          <Combobox.Clear
+            aria-label={m.clear}
+            className="absolute top-2 right-1 p-1"
+          >
+            <X size={14} />
+          </Combobox.Clear>
+        </div>
+        <Combobox.Portal>
+          <Combobox.Positioner sideOffset={6} className="z-50">
+            <Combobox.Popup className="max-h-[min(18rem,var(--available-height))] w-72 overflow-auto rounded-xl border bg-white p-1 text-sm shadow-lg">
+              <Combobox.Empty>{m.noMatch}</Combobox.Empty>
+              <Combobox.List>
+                {(key: string) => (
+                  <Combobox.Item
+                    key={key}
+                    value={key}
+                    className="rounded-lg p-2 data-[highlighted]:bg-pink-50"
+                  >
+                    {labels.get(key)}
+                  </Combobox.Item>
+                )}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    </div>
   );
 }

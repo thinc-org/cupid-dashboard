@@ -408,11 +408,11 @@ test("gender 'other' stays distinct from rolled-other k<5 bucket", () => {
   assert.equal(formatInsightLabel("gender", "other"), "Prefer not to say");
   assert.equal(
     formatInsightLabel("gender", ROLLED_OTHER_KEY),
-    "Other (<5 rolled)",
+    "Other (small groups)",
   );
   assert.equal(
     formatInsightLabel("faculty", ROLLED_OTHER_KEY),
-    "Other (<5 rolled)",
+    "Other (small groups)",
   );
 
   const rolledSmallOtherGender = readAudienceInsights(
