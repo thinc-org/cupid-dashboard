@@ -25,6 +25,7 @@ declare global {
               text?: string;
               shape?: string;
               width?: number;
+              locale?: string;
             },
           ) => void;
           disableAutoSelect: () => void;
@@ -37,15 +38,21 @@ declare global {
 export const googleClientId =
   process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() ?? "";
 
-const readErrorMessage = async (response: Response) => {
-  const body = await response.json().catch(() => null);
-  return typeof body?.message === "string" ? body.message : "";
-};
-
+import { useI18n } from "./i18n/context";
+type AuthError =
+  | ""
+  | "googleFailed"
+  | "rejected"
+  | "invalidSession"
+  | "authNetwork"
+  | "sessionError"
+  | "sessionNetwork"
+  | "signOutError";
 export function useStaffAuth() {
   const [status, setStatus] = useState<SessionStatus>("checking");
   const [email, setEmail] = useState("");
-  const [error, setError] = useState("");
+  const { locale, messages } = useI18n();
+  const [error, setError] = useState<AuthError>("");
   const [googleReady, setGoogleReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const buttonRef = useRef<HTMLDivElement>(null);
@@ -68,23 +75,18 @@ export function useStaffAuth() {
           signal: AbortSignal.timeout(15_000),
         });
         if (!response.ok) {
-          setError(
-            (await readErrorMessage(response)) ||
-              "Google sign-in was rejected.",
-          );
+          setError("rejected");
           return;
         }
         const body = await response.json();
         if (typeof body?.email !== "string" || !body.email.trim()) {
-          setError("The dashboard returned an invalid staff session.");
+          setError("invalidSession");
           return;
         }
         setEmail(body.email);
         setStatus("signed-in");
       } catch {
-        setError(
-          "The dashboard could not reach its sign-in service. Please try again.",
-        );
+        setError("authNetwork");
       } finally {
         signingInRef.current = false;
         setBusy(false);
@@ -104,17 +106,15 @@ export function useStaffAuth() {
           signal: controller.signal,
         });
         if (!response.ok) {
-          const message = await readErrorMessage(response);
           if (cancelled) return;
-          if (response.status !== 401)
-            setError(message || "Could not check your session.");
+          if (response.status !== 401) setError("sessionError");
           setStatus("signed-out");
           return;
         }
         const body = await response.json();
         if (cancelled) return;
         if (typeof body?.email !== "string" || !body.email.trim()) {
-          setError("The dashboard returned an invalid staff session.");
+          setError("invalidSession");
           setStatus("signed-out");
           return;
         }
@@ -122,9 +122,7 @@ export function useStaffAuth() {
         setStatus("signed-in");
       } catch {
         if (!cancelled) {
-          setError(
-            "The dashboard could not check your session. Please try again.",
-          );
+          setError("sessionNetwork");
           setStatus("signed-out");
         }
       } finally {
@@ -165,9 +163,10 @@ export function useStaffAuth() {
       text: "signin_with",
       shape: "rectangular",
       width: 280,
+      locale,
     });
     return () => parent.replaceChildren();
-  }, [googleReady, status]);
+  }, [googleReady, status, locale]);
 
   const signOut = async () => {
     setBusy(true);
@@ -179,14 +178,14 @@ export function useStaffAuth() {
         signal: AbortSignal.timeout(15_000),
       });
       if (!response.ok) {
-        setError("Could not sign out. Please try again.");
+        setError("signOutError");
         return;
       }
       window.google?.accounts.id.disableAutoSelect();
       setEmail("");
       setStatus("signed-out");
     } catch {
-      setError("Could not sign out. Please try again.");
+      setError("signOutError");
     } finally {
       setBusy(false);
     }
@@ -195,7 +194,7 @@ export function useStaffAuth() {
   return {
     status,
     email,
-    error,
+    error: error ? messages[error] : "",
     busy,
     buttonRef,
     setGoogleReady,

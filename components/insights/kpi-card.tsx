@@ -1,3 +1,6 @@
+import { useI18n } from "@/lib/i18n/context";
+import { ShieldAlert } from "lucide-react";
+import { InfoPopover, type Help } from "@/components/ui/info-popover";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -19,7 +22,10 @@ type KpiCardProps = {
     value: string;
     valueClass?: string;
   } | null;
+  progress?: ReactNode;
   icon?: ReactNode;
+  help?: Help;
+  fallback?: string;
   className?: string;
 };
 
@@ -37,9 +43,13 @@ export function KpiCard({
   subtext,
   badge,
   footer,
+  progress,
   icon,
+  help,
+  fallback,
   className,
 }: KpiCardProps) {
+  const { messages: m } = useI18n();
   return (
     <Card
       className={cn(
@@ -50,8 +60,10 @@ export function KpiCard({
       <CardContent className="flex h-full flex-col justify-between pt-5">
         <div>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold tracking-wider text-slate-500 uppercase">
+            <span className="flex items-center gap-1 text-xs font-bold text-slate-600">
+              <span className="[&_svg]:size-3.5 text-slate-500">{icon}</span>
               {label}
+              {help && <InfoPopover {...help} />}
             </span>
             {badge ? (
               <Badge
@@ -62,13 +74,6 @@ export function KpiCard({
               >
                 {badge.text}
               </Badge>
-            ) : icon ? (
-              <span
-                className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-pink-50 text-[#fb7185]"
-                aria-hidden="true"
-              >
-                {icon}
-              </span>
             ) : null}
           </div>
 
@@ -79,16 +84,22 @@ export function KpiCard({
                 valueAccentClass,
               )}
             >
-              {value ?? "Suppressed (<5)"}
+              {value ?? (
+                <span className="flex items-center gap-1 text-sm text-slate-600">
+                  <ShieldAlert size={14} />
+                  {fallback ?? m.hidden}
+                </span>
+              )}
             </p>
             {subtext ? (
-              <p className="mt-1 text-[11px] text-slate-400 tabular-nums">
+              <p className="mt-1 text-[11px] text-slate-500 tabular-nums">
                 {subtext}
               </p>
             ) : null}
           </div>
         </div>
 
+        {progress}
         {footer ? (
           <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
             <span>{footer.label}</span>

@@ -1,3 +1,5 @@
+import { useI18n } from "@/lib/i18n/context";
+import { InfoPopover, type Help } from "@/components/ui/info-popover";
 import type { ReactNode } from "react";
 import {
   Card,
@@ -9,6 +11,8 @@ import {
 import { cn } from "@/lib/utils";
 
 type ChartCardProps = {
+  icon?: ReactNode;
+  help?: Help;
   title: string;
   description?: string;
   headerAction?: ReactNode;
@@ -19,19 +23,26 @@ type ChartCardProps = {
 };
 
 export function ChartCard({
+  icon,
+  help,
   title,
   description,
   headerAction,
   empty = false,
-  emptyMessage = "No cohorts with at least 5 records in the current filter.",
+  emptyMessage,
   className,
   children,
 }: ChartCardProps) {
+  const { messages: m } = useI18n();
   return (
-    <Card className={cn("flex flex-col", className)}>
-      <CardHeader className="flex-row items-start justify-between gap-3 border-b border-pink-50 pb-3">
+    <Card className={cn("min-w-0 flex flex-col", className)}>
+      <CardHeader className="flex-row flex-wrap items-start justify-between gap-3 border-b border-pink-50 pb-3">
         <div className="space-y-0.5">
-          <CardTitle>{title}</CardTitle>
+          <CardTitle className="flex items-center gap-1.5">
+            <span className="text-slate-500 [&_svg]:size-4">{icon}</span>
+            {title}
+            {help && <InfoPopover {...help} />}
+          </CardTitle>
           {description ? (
             <CardDescription>{description}</CardDescription>
           ) : null}
@@ -44,7 +55,7 @@ export function ChartCard({
             className="flex min-h-32 items-center justify-center rounded-lg border border-dashed border-border bg-secondary/40 px-4 py-6 text-center text-xs text-muted-foreground"
             role="status"
           >
-            {emptyMessage}
+            {emptyMessage ?? m.empty}
           </div>
         ) : (
           children

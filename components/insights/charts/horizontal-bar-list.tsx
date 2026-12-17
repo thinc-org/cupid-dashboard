@@ -1,3 +1,4 @@
+import { useI18n } from "@/lib/i18n/context";
 import { ROLLED_OTHER_KEY } from "@/lib/insights/enums";
 import { cn } from "@/lib/utils";
 import { formatCount, formatPercent } from "../formatters";
@@ -20,13 +21,16 @@ type HorizontalBarListProps = {
   items: LabeledBucket[];
   shareDenominator?: number;
   ranked?: boolean;
+  unitLabel?: "users" | "selections";
 };
 
 export function HorizontalBarList({
   items,
   shareDenominator,
   ranked = true,
+  unitLabel = "users",
 }: HorizontalBarListProps) {
+  const { locale, messages: m } = useI18n();
   const total =
     shareDenominator ?? items.reduce((sum, item) => sum + item.count, 0);
 
@@ -43,7 +47,11 @@ export function HorizontalBarList({
           : barShades[index % barShades.length];
 
         return (
-          <li key={item.key} className="space-y-1">
+          <li
+            aria-label={`${item.label}: ${formatCount(item.count, locale)} ${unitLabel === "users" ? m.users : m.selections} (${formatPercent(item.count, total, locale)})`}
+            key={item.key}
+            className="space-y-1"
+          >
             <div className="flex items-baseline justify-between gap-2 text-xs">
               <span
                 className={cn(
@@ -59,9 +67,9 @@ export function HorizontalBarList({
                 {item.label}
               </span>
               <span className="shrink-0 font-bold text-slate-900 tabular-nums">
-                {formatCount(item.count)}{" "}
+                {formatCount(item.count, locale)}{" "}
                 <span className="font-normal text-slate-400">
-                  ({formatPercent(item.count, total)})
+                  ({formatPercent(item.count, total, locale)})
                 </span>
               </span>
             </div>

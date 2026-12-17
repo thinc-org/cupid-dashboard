@@ -1,6 +1,7 @@
 "use client";
+import { useI18n } from "@/lib/i18n/context";
 
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { readAudienceInsights } from "@/lib/insights/audience";
 import {
   buildInsightsQueryString,
@@ -11,7 +12,8 @@ import { AudienceDemographicsSection } from "./audience/audience-demographics-se
 import { AudienceHealthSection } from "./audience/audience-health-section";
 import { AudienceKpiSection } from "./audience/audience-kpi-section";
 import { computeAudienceSummary } from "./audience/audience-summary";
-import { MatchPreferencesSection } from "./audience/match-preferences-section";
+import { SupplyDemandSection } from "./audience/supply-demand-section";
+import { Segments } from "./segments";
 
 type AudiencePanelProps = {
   filters: InsightsFilters;
@@ -24,6 +26,8 @@ export function AudiencePanel({
   useDevMock = false,
   onLoadingChange,
 }: AudiencePanelProps) {
+  const { messages: m } = useI18n();
+  const [demographics, setDemographics] = useState(false);
   const mockParam =
     useDevMock && process.env.NODE_ENV !== "production" ? "&mock=1" : "";
   const url = `/api/insights/users?${buildInsightsQueryString(filters)}${mockParam}`;
@@ -38,17 +42,13 @@ export function AudiencePanel({
     data: insights,
     error,
     loading,
-  } = useInsightsQuery(
-    url,
-    parseAudience,
-    { subject: "Audience insights" },
-    onLoadingChange,
-  );
+  } = useInsightsQuery(url, parseAudience, m.audienceInsights, onLoadingChange);
 
   if (error) {
     return (
       <div
         className="rounded-xl border border-destructive/30 bg-card p-5 text-sm text-destructive"
+        aria-live="polite"
         role="alert"
       >
         {error}
@@ -58,7 +58,12 @@ export function AudiencePanel({
 
   if (loading || !insights) {
     return (
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-busy="true">
+      <div
+        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        aria-busy="true"
+        aria-live="polite"
+      >
+        <span className="sr-only">{m.loading}</span>
         {[1, 2, 3, 4].map((slot) => (
           <div
             key={slot}
@@ -73,10 +78,23 @@ export function AudiencePanel({
 
   return (
     <div className="space-y-6">
-      <AudienceKpiSection insights={insights} summary={summary} />
-      <AudienceHealthSection insights={insights} summary={summary} />
-      <AudienceDemographicsSection insights={insights} />
-      <MatchPreferencesSection matchFilters={insights.matchFilters} />
+      <AudienceKpiSection
+        insights={insights}
+        summary={summary}
+        filters={filters}
+      />
+      <AudienceHealthSection summary={summary} filters={filters} />
+      <Segments
+        title={m.audienceInsights}
+        labels={[m.supply, m.demo]}
+        second={demographics}
+        onChange={setDemographics}
+      />
+      {demographics ? (
+        <AudienceDemographicsSection insights={insights} />
+      ) : (
+        <SupplyDemandSection insights={insights} />
+      )}
     </div>
   );
 }

@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 
-type InsightsQueryLabels = {
-  subject: string;
-  fallbackError?: string;
+import { useI18n } from "@/lib/i18n/context";
+type Failure = {
+  kind: "http" | "invalid" | "timeout" | "network";
+  message?: string;
 };
-
 /**
  * Fetches and validates an aggregate insights JSON endpoint with a 15-second
  * abort timeout and cancellation on unmount or URL change.
@@ -14,12 +14,19 @@ type InsightsQueryLabels = {
 export function useInsightsQuery<T>(
   url: string | null,
   parse: (body: unknown) => T | null,
-  labels: InsightsQueryLabels,
+  subject: string,
   onLoadingChange?: (loading: boolean) => void,
 ): { data: T | null; error: string; loading: boolean } {
-  const { subject, fallbackError } = labels;
+  const { messages, locale } = useI18n();
   const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState("");
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const error = failure
+    ? subject +
+      " · " +
+      (locale === "en" && failure.message
+        ? failure.message
+        : messages[failure.kind])
+    : "";
   const [loading, setLoading] = useState(false);
   const onLoadingChangeRef = useRef(onLoadingChange);
   onLoadingChangeRef.current = onLoadingChange;
@@ -36,7 +43,7 @@ export function useInsightsQuery<T>(
     const timeout = setTimeout(() => controller.abort(), 15_000);
     setLoading(true);
     onLoadingChangeRef.current?.(true);
-    setError("");
+    setFailure(null);
 
     void (async () => {
       try {
@@ -59,27 +66,25 @@ export function useInsightsQuery<T>(
             "message" in body &&
             typeof body.message === "string"
               ? body.message
-              : (fallbackError ?? `${subject} could not be loaded.`);
+              : undefined;
           setData(null);
-          setError(message);
+          setFailure({ kind: "http", message });
           return;
         }
 
         const parsed = parse(body);
         if (!parsed) {
           setData(null);
-          setError(`${subject} returned an unexpected response.`);
+          setFailure({ kind: "invalid" });
           return;
         }
         setData(parsed);
       } catch {
         if (active) {
           setData(null);
-          setError(
-            controller.signal.aborted
-              ? `${subject} took too long to load. Please try again.`
-              : `${subject} could not be reached.`,
-          );
+          setFailure({
+            kind: controller.signal.aborted ? "timeout" : "network",
+          });
         }
       } finally {
         clearTimeout(timeout);
@@ -96,7 +101,7 @@ export function useInsightsQuery<T>(
       controller.abort();
       onLoadingChangeRef.current?.(false);
     };
-  }, [url, parse, subject, fallbackError]);
+  }, [url, parse]);
 
   return { data, error, loading };
 }

@@ -1,4 +1,5 @@
 "use client";
+import { useI18n } from "@/lib/i18n/context";
 
 import { useEffect, useState } from "react";
 import { DailyDeckInsightsPanel } from "@/components/daily-deck-insights";
@@ -15,6 +16,7 @@ type DashboardTab = "audience" | "daily-decks";
 const isDev = process.env.NODE_ENV !== "production";
 
 export function InsightsDashboard() {
+  const { messages: m } = useI18n();
   const [filters, setFilters] = useState<InsightsFilters | null>(null);
   const [activeTab, setActiveTab] = useState<DashboardTab>("audience");
   const [visitedDailyDecks, setVisitedDailyDecks] = useState(false);
@@ -27,12 +29,13 @@ export function InsightsDashboard() {
   }, []);
 
   if (!filters) {
-    return <p className="mt-6 text-sm text-muted-foreground">Loading insights…</p>;
+    return <p className="mt-6 text-sm text-muted-foreground">{m.loading}</p>;
   }
 
   return (
     <div className="mt-6 space-y-6">
       <GlobalFilterBar
+        activeTab={activeTab}
         filters={filters}
         loading={audienceLoading || decksLoading}
         onApply={setFilters}
@@ -43,23 +46,23 @@ export function InsightsDashboard() {
 
       <div
         className="inline-flex rounded-2xl border border-pink-100/90 bg-white p-1 shadow-[0_4px_12px_-2px_rgba(244,114,182,0.06)]"
-        role="tablist"
-        aria-label="Insight sections"
+        role="group"
+        aria-label={m.sections}
       >
         <Button
           type="button"
-          role="tab"
-          aria-selected={activeTab === "audience"}
+
+          aria-pressed={activeTab === "audience"}
           variant={activeTab === "audience" ? "gradient" : "ghost"}
           size="sm"
           onClick={() => setActiveTab("audience")}
         >
-          Who is on the product
+          {m.audience}
         </Button>
         <Button
           type="button"
-          role="tab"
-          aria-selected={activeTab === "daily-decks"}
+
+          aria-pressed={activeTab === "daily-decks"}
           variant={activeTab === "daily-decks" ? "gradient" : "ghost"}
           size="sm"
           onClick={() => {
@@ -67,11 +70,11 @@ export function InsightsDashboard() {
             setVisitedDailyDecks(true);
           }}
         >
-          Daily decks
+          {m.decks}
         </Button>
       </div>
 
-      <div role="tabpanel" hidden={activeTab !== "audience"}>
+      <div role="region" hidden={activeTab !== "audience"}>
         <AudiencePanel
           filters={filters}
           useDevMock={useDevMock}
@@ -79,7 +82,7 @@ export function InsightsDashboard() {
         />
       </div>
       {visitedDailyDecks ? (
-        <div role="tabpanel" hidden={activeTab !== "daily-decks"}>
+        <div role="region" hidden={activeTab !== "daily-decks"}>
           <DailyDeckInsightsPanel
             filters={filters}
             onLoadingChange={setDecksLoading}

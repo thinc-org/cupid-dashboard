@@ -1,3 +1,5 @@
+import { useI18n } from "@/lib/i18n/context";
+import type { Locale, Messages } from "@/lib/i18n/types";
 import { RotateCcw, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,18 +25,24 @@ export function FilterActionsFooter({
   onRemoveChip,
   onReset,
 }: FilterActionsFooterProps) {
-  const activeChips = buildActiveChips(filters);
+  const { locale, messages: m } = useI18n();
+  const activeChips = buildActiveChips(filters, locale, m);
 
+  if (!activeChips.length) return null;
   return (
     <div className="flex flex-col justify-between gap-3 border-t border-slate-100 pt-3 sm:flex-row sm:items-center">
       <div className="flex flex-wrap items-center gap-1.5">
         {activeChips.length > 0 ? (
           <>
             <span className="mr-1 text-[11px] font-semibold text-slate-400">
-              Active:
+              {m.applied}
             </span>
             {activeChips.map((chip) => (
-              <Badge key={chip.key} variant="soft" className="pr-1.5">
+              <Badge
+                key={chip.key}
+                variant="soft"
+                className="max-w-full whitespace-normal pr-1.5"
+              >
                 <span>
                   {chip.name}: {chip.label}
                 </span>
@@ -42,86 +50,86 @@ export function FilterActionsFooter({
                   type="button"
                   className="ml-0.5 inline-flex size-4 items-center justify-center rounded-full text-[#fb7185] hover:bg-pink-100 hover:text-[#db2777]"
                   onClick={() => onRemoveChip(chip.key)}
-                  aria-label={`Remove ${chip.name} filter`}
+                  aria-label={`${m.remove} · ${chip.name}`}
                 >
                   <X className="size-3" aria-hidden="true" />
                 </button>
               </Badge>
             ))}
+            <Button
+              size="xs"
+              type="button"
+              variant="ghost"
+              disabled={loading}
+              onClick={onReset}
+            >
+              <RotateCcw />
+              {m.reset}
+            </Button>
           </>
         ) : null}
-      </div>
-
-      <div className="flex shrink-0 items-center gap-2">
-        <Button
-          type="button"
-          size="lg"
-          variant="ghost"
-          disabled={loading}
-          onClick={onReset}
-          title="Reset all filters"
-        >
-          <RotateCcw className="size-3.5" aria-hidden="true" />
-          Reset filters
-        </Button>
-        <Button type="submit" size="lg" variant="gradient" disabled={loading}>
-          {loading ? "Updating…" : "Apply filters"}
-        </Button>
       </div>
     </div>
   );
 }
 
-function buildActiveChips(filters: InsightsFilters): ActiveFilterChip[] {
+export function buildActiveChips(
+  filters: InsightsFilters,
+  locale: Locale,
+  m: Messages,
+): ActiveFilterChip[] {
   const chips: ActiveFilterChip[] = [];
   if (filters.faculty) {
     chips.push({
       key: "faculty",
-      name: "Faculty",
-      label: formatInsightLabel("faculty", filters.faculty),
+      name: m.faculty,
+      label: formatInsightLabel("faculty", filters.faculty, locale),
     });
   }
   if (filters.year) {
     chips.push({
       key: "year",
-      name: "Year",
-      label: formatInsightLabel("year", filters.year),
+      name: m.year,
+      label: formatInsightLabel("year", filters.year, locale),
     });
   }
   if (filters.gender) {
     chips.push({
       key: "gender",
-      name: "Gender",
-      label: formatInsightLabel("gender", filters.gender),
+      name: m.gender,
+      label: formatInsightLabel("gender", filters.gender, locale),
     });
   }
   if (filters.relationshipGoal) {
     chips.push({
       key: "relationshipGoal",
-      name: "Goal",
-      label: formatInsightLabel("relationshipGoal", filters.relationshipGoal),
+      name: m.goal,
+      label: formatInsightLabel(
+        "relationshipGoal",
+        filters.relationshipGoal,
+        locale,
+      ),
     });
   }
   if (filters.onboarded) {
     chips.push({
       key: "onboarded",
-      name: "Onboarding",
-      label:
-        filters.onboarded === "onboarded" ? "Onboarded" : "Not onboarded",
+      name: m.onboarding,
+      label: formatInsightLabel("onboarded", filters.onboarded, locale),
     });
   }
   if (filters.paused) {
     chips.push({
       key: "paused",
-      name: "Account",
-      label: filters.paused === "paused" ? "Paused now" : "Active",
+      name: m.account,
+      label: formatInsightLabel("paused", filters.paused, locale),
     });
   }
   if (filters.interest) {
     chips.push({
       key: "interest",
-      name: "Interest",
-      label: formatInsightLabel("interest", filters.interest),
+      name: m.interest,
+      label: formatInsightLabel("interest", filters.interest, locale),
     });
   }
   return chips;

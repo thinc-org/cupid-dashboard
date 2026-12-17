@@ -1,3 +1,4 @@
+import { useI18n } from "@/lib/i18n/context";
 import { ROLLED_OTHER_KEY } from "@/lib/insights/enums";
 import { formatCount } from "../formatters";
 import type { LabeledBucket } from "./horizontal-bar-list";
@@ -7,6 +8,7 @@ type TagPillsProps = {
 };
 
 export function TagPills({ items }: TagPillsProps) {
+  const { locale } = useI18n();
   return (
     <div className="flex flex-wrap gap-2">
       {items.map((item) => {
@@ -22,7 +24,7 @@ export function TagPills({ items }: TagPillsProps) {
           >
             <span>{item.label}</span>
             <span className="rounded-md bg-white px-1.5 py-0.5 text-[11px] font-bold text-slate-800 shadow-2xs tabular-nums">
-              {formatCount(item.count)}
+              {formatCount(item.count, locale)}
             </span>
           </span>
         );
